@@ -1,0 +1,103 @@
+.order-detail-page { max-width: 1000px; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e0e0e0;
+}
+.back-btn {
+  background: none;
+  border: 1px solid #ddd;
+  color: #2563eb;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.back-btn:hover { background: #f3f4f6; }
+.create-btn {
+  background: #059669;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-left: 0.75rem;
+}
+.create-btn:hover { background: #047857; }
+.page-header h2 { margin: 0; color: #1a1a2e; font-size: 1.5rem; }
+.order-meta { margin: 0.5rem 0 0 0; color: #666; font-size: 0.9rem; }
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-right: 0.5rem;
+}
+.date { margin-left: 0.5rem; }
+
+.message { padding: 1rem; border-radius: 6px; margin-bottom: 1rem; font-weight: 500; }
+.message.error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.message.success { background: #f0fdf4; color: #059669; border: 1px solid #bbf7d0; }
+
+.content-grid { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; }
+
+.order-info h3 { margin-top: 0; color: #1a1a2e; border-bottom: 2px solid #f3f4f6; padding-bottom: 0.5rem; }
+.items-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+.items-table th {
+  background: #f3f4f6;
+  padding: 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 1px solid #e5e7eb;
+}
+.items-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+.items-table tfoot td {
+  padding: 0.75rem;
+  border-top: 2px solid #1a1a2e;
+  font-weight: 700;
+}
+.total-label { text-align: right; color: #1a1a2e; }
+.total-value { color: #059669; }
+
+.order-actions-panel {
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+.order-actions-panel h3 { margin-top: 0; color: #1a1a2e; border-bottom: 2px solid #f3f4f6; padding-bottom: 0.5rem; }
+.transition-section, .cancel-section { margin-bottom: 1.5rem; }
+.transition-section h4, .cancel-section h4 { margin: 0 0 0.5rem 0; color: #1a1a2e; font-size: 1rem; }
+.hint { color: #6b7280; font-size: 0.85rem; margin-bottom: 0.75rem; }
+.transition-options { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.transition-options select { padding: 0.5rem; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem; flex: 1; }
+.transition-btn { padding: 0.5rem 1.5rem; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.transition-btn:hover { background: #1d4ed8; }
+.no-transitions { color: #6b7280; font-style: italic; font-size: 0.9rem; }
+.cancel-btn {
+  width: 100%;
+  padding: 0.75rem;
+  background: #dc2626;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cancel-btn:hover { background: #b91c1c; }
+
+.loading { text-align: center; padding: 3rem; color: #666; }

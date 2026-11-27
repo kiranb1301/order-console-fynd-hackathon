@@ -1,0 +1,1 @@
+{"ast":null,"code":"export const ORDER_STATUS_LABELS = {\n  PLACED: 'Placed',\n  PACKED: 'Packed',\n  SHIPPED: 'Shipped',\n  CANCELLED: 'Cancelled'\n};\nexport const VALID_TRANSITIONS = {\n  PLACED: ['PACKED', 'CANCELLED'],\n  PACKED: ['SHIPPED', 'CANCELLED'],\n  SHIPPED: [],\n  CANCELLED: []\n};","map":null,"metadata":{},"sourceType":"module","externalDependencies":[]}

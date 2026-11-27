@@ -1,0 +1,83 @@
+<div class="order-detail-page" *ngIf="order; else loadingState">
+  <div class="page-header">
+    <button (click)="goBack()" class="back-btn">← Back to Orders</button>
+    <button (click)="createOrder()" class="create-btn">Create New Order</button>
+    <div>
+      <h2>Order {{ order.reference }}</h2>
+      <p class="order-meta">
+        <span class="status-badge" [style.background-color]="getStatusColor(order.status)" style="color: white;">
+          {{ order.status_display }}
+        </span>
+        <span class="date">Created: {{ order.created_at | date:'short' }}</span>
+        <span class="date">Updated: {{ order.updated_at | date:'short' }}</span>
+      </p>
+    </div>
+  </div>
+
+  <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
+  <div *ngIf="successMessage" class="message success">{{ successMessage }}</div>
+
+  <div class="content-grid">
+    <div class="order-info">
+      <h3>Order Items</h3>
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>SKU</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of order.items">
+            <td>{{ item.product_name }}</td>
+            <td class="sku">{{ item.product_sku }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>${{ item.price | number:'1.2-2' }}</td>
+            <td>${{ item.subtotal | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="total-label">Total</td>
+            <td class="total-value">${{ order.total_amount }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="order-actions-panel">
+      <h3>Fulfilment Actions</h3>
+      
+      <div class="transition-section">
+        <h4>Change Status</h4>
+        <p class="hint">Current: <strong>{{ order.status_display }}</strong></p>
+        
+        <div *ngIf="availableTransitions.length > 0" class="transition-options">
+          <select [(ngModel)]="newStatus">
+            <option *ngFor="let status of availableTransitions" [value]="status">
+              {{ status === 'CANCELLED' ? 'Cancel Order' : status.charAt(0) + status.slice(1).toLowerCase() }}
+            </option>
+          </select>
+          <button (click)="transitionOrder()" class="transition-btn">Apply</button>
+        </div>
+        
+        <div *ngIf="availableTransitions.length === 0" class="no-transitions">
+          No further transitions available for this order.
+        </div>
+      </div>
+
+      <div class="cancel-section" *ngIf="order.status === 'PLACED' || order.status === 'PACKED'">
+        <h4>Cancel Order</h4>
+        <p class="hint">Cancelling will restore stock for all items.</p>
+        <button (click)="cancelOrder()" class="cancel-btn">Cancel Order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<ng-template #loadingState>
+  <div class="loading">Loading order...</div>
+</ng-template>

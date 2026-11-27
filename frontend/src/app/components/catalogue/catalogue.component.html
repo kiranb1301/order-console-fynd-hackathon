@@ -1,0 +1,49 @@
+<div class="catalogue">
+  <div class="page-header">
+    <h2>Product Catalogue</h2>
+    <p>Browse available products and create orders</p>
+  </div>
+  <div class="product-grid">
+    <div *ngFor="let product of products" class="product-card" [class.out-of-stock]="product.stock_level === 0">
+      <div class="product-card-header">
+        <h3>{{ product.name }}</h3>
+        <span class="sku">{{ product.sku }}</span>
+      </div>
+      <p class="description">{{ product.description }}</p>
+      <div class="product-details">
+        <span class="price">${{ product.price | number:'1.2-2' }}</span>
+        <span class="stock" [class.out-of-stock]="product.stock_level === 0">
+          {{ product.stock_level === 0 ? 'OUT OF STOCK' : product.stock_level + ' in stock' }}
+        </span>
+      </div>
+      <div class="product-actions">
+        <input type="number" [(ngModel)]="quantities[product.id]" min="0" placeholder="Qty">
+        <button (click)="addToOrder(product)" [disabled]="!canAdd(product)">
+          Add to Order
+        </button>
+      </div>
+    </div>
+  </div>
+  <div *ngIf="orderItems.length > 0" class="order-builder">
+    <div class="order-builder-header">
+      <h3>Order Summary</h3>
+      <button (click)="clearOrder()">Clear</button>
+    </div>
+    <div class="order-items">
+      <div *ngFor="let item of orderItems" class="order-item-row">
+        <span>{{ item.product.name }}</span>
+        <span>{{ item.quantity }} x ${{ item.product.price | number:'1.2-2' }}</span>
+        <button (click)="removeFromOrder(item.product.id)">✕</button>
+      </div>
+      <div class="order-total">
+        <span>Total:</span>
+        <span>${{ getOrderTotal() | number:'1.2-2' }}</span>
+      </div>
+    </div>
+    <button (click)="submitOrder()" class="submit-btn">
+      Place Order ({{ orderItems.length }} item{{ orderItems.length > 1 ? 's' : '' }})
+    </button>
+  </div>
+  <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
+  <div *ngIf="successMessage" class="message success">{{ successMessage }}</div>
+</div>

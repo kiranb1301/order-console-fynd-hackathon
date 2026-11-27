@@ -1,0 +1,61 @@
+<div class="orders-page">
+  <div class="page-header">
+    <h2>Order Management</h2>
+    <p>View, search, and manage orders</p>
+  </div>
+
+  <div class="filters">
+    <div class="search-box">
+      <input type="text" [(ngModel)]="searchTerm" placeholder="Search by order reference..." (keyup.enter)="onSearch()">
+    </div>
+    <div class="status-filter">
+      <select [(ngModel)]="statusFilter" (change)="onStatusChange()">
+        <option value="">All Status</option>
+        <option value="PLACED">Placed</option>
+        <option value="PACKED">Packed</option>
+        <option value="SHIPPED">Shipped</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+    </div>
+    <button (click)="clearFilters()" class="clear-btn">Clear Filters</button>
+    <button (click)="createOrder()" class="create-btn">Create New Order</button>
+  </div>
+
+  <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
+  <div *ngIf="successMessage" class="message success">{{ successMessage }}</div>
+
+  <div class="orders-table-wrapper">
+    <table class="orders-table">
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Items</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let order of orders" (click)="viewOrder(order.id)" class="order-row" [class.cancelled]="order.status === 'CANCELLED'" [class.shipped]="order.status === 'SHIPPED'">
+          <td class="reference">{{ order.reference }}</td>
+          <td>
+            <span class="status-badge" [class]="'status-' + order.status.toLowerCase()">
+              {{ statusLabels[order.status] || order.status }}
+            </span>
+          </td>
+          <td class="total">${{ order.total_amount }}</td>
+          <td>{{ order.item_count }}</td>
+          <td class="date">{{ order.created_at | date:'short' }}</td>
+          <td class="actions">
+            <button (click)="viewOrder(order.id); $event.stopPropagation()">Details</button>
+            <button *ngIf="canCancel(order.status)" (click)="cancelOrder(order.id); $event.stopPropagation()" class="cancel-btn">Cancel</button>
+          </td>
+        </tr>
+        <tr *ngIf="orders.length === 0">
+          <td colspan="6" class="empty">No orders found.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
