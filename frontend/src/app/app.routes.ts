@@ -5,18 +5,18 @@ export const routes: Routes = [
   {
     path: 'catalogue',
     title: 'New order · Order Console',
-    loadComponent: () => import('./features/catalogue/catalogue.component').then((m) => m.CatalogueComponent),
+    loadComponent: () => import('./components/catalogue/catalogue.component').then((m) => m.CatalogueComponent),
   },
   {
     path: 'orders',
     title: 'Orders · Order Console',
-    loadComponent: () => import('./features/orders/orders.component').then((m) => m.OrdersComponent),
+    loadComponent: () => import('./components/orders/orders.component').then((m) => m.OrdersComponent),
   },
   {
     path: 'orders/:id',
     title: 'Order detail · Order Console',
     loadComponent: () =>
-      import('./features/order-detail/order-detail.component').then((m) => m.OrderDetailComponent),
+      import('./components/order-detail/order-detail.component').then((m) => m.OrderDetailComponent),
   },
   { path: '**', redirectTo: 'catalogue' },
 ];
