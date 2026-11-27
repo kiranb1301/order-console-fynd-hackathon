@@ -94,6 +94,57 @@ class OrderCreationTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
 
+    def test_duplicate_product_ids_aggregate_before_stock_check(self):
+        # Product A has 5 units. Requesting 3 + 3 = 6 must fail as insufficient.
+        response = place_order(self.client, [
+            {'product_id': self.product_a.id, 'quantity': 3},
+            {'product_id': self.product_a.id, 'quantity': 3},
+        ])
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('Insufficient stock', response.json()['error'])
+        self.product_a.refresh_from_db()
+        self.assertEqual(self.product_a.stock_level, 5)  # unchanged
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_quantity_boolean_true_is_rejected(self):
+        response = place_order(self.client, [
+            {'product_id': self.product_a.id, 'quantity': True},
+        ])
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_quantity_decimal_is_rejected(self):
+        response = place_order(self.client, [
+            {'product_id': self.product_a.id, 'quantity': 2.5},
+        ])
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_missing_product_id_returns_400_not_500(self):
+        response = place_order(self.client, [
+            {'quantity': 1},
+        ])
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_items_must_be_a_list_not_an_object(self):
+        response = self.client.post(
+            '/api/orders/create/',
+            data=json.dumps({'items': {'product_id': 1, 'quantity': 1}}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_non_object_body_returns_400(self):
+        response = self.client.post(
+            '/api/orders/create/',
+            data=json.dumps([1, 2, 3]),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Order.objects.count(), 0)
+
 
 class OrderTransitionTests(TestCase):
     def setUp(self):
@@ -165,6 +216,17 @@ class OrderTransitionTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_transition_from_cancelled_is_rejected(self):
+        self.client.post(f'/api/orders/{self.order.id}/cancel/')
+        response = self.client.post(
+            f'/api/orders/{self.order.id}/transition/',
+            data=json.dumps({'status': 'PACKED'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'CANCELLED')
+
 
 class OrderCancellationTests(TestCase):
     def setUp(self):
@@ -220,6 +282,20 @@ class OrderCancellationTests(TestCase):
         response = self.client.post('/api/orders/99999/cancel/')
         self.assertEqual(response.status_code, 404)
 
+    def test_order_detail_after_cancellation_keeps_items_and_total(self):
+        self.client.post(f'/api/orders/{self.order.id}/cancel/')
+        response = self.client.get(f'/api/orders/{self.order.id}/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['status'], 'CANCELLED')
+        self.assertEqual(data['status_display'], 'Cancelled')
+        self.assertEqual(len(data['items']), 1)
+        item = data['items'][0]
+        self.assertEqual(item['product_name'], 'Product Y')
+        self.assertEqual(item['quantity'], 2)
+        self.assertEqual(item['subtotal'], '12.00')
+        self.assertEqual(data['total_amount'], '12.00')
+
 
 class OrderListAndDetailTests(TestCase):
     def setUp(self):
@@ -270,3 +346,26 @@ class OrderListAndDetailTests(TestCase):
     def test_order_detail_unknown_order_returns_404(self):
         response = self.client.get('/api/orders/99999/')
         self.assertEqual(response.status_code, 404)
+
+    def test_order_detail_after_transition_shows_updated_status(self):
+        # Create a fresh PLACED order (order_placed is SHIPPED in this setUp).
+        resp = place_order(self.client, [{'product_id': self.product.id, 'quantity': 1}])
+        order = Order.objects.get(reference=resp.json()['reference'])
+        response = self.client.post(
+            f'/api/orders/{order.id}/transition/',
+            data=json.dumps({'status': 'PACKED'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        # P0 Bug 1: full order detail returned after transition.
+        data = response.json()
+        self.assertEqual(data['status'], 'PACKED')
+        self.assertEqual(data['status_display'], 'Packed')
+        self.assertEqual(len(data['items']), 1)
+        self.assertEqual(data['items'][0]['product_name'], 'Product Z')
+        self.assertEqual(data['total_amount'], '5.00')
+
+        # Confirm a subsequent GET detail also returns the full order.
+        detail = self.client.get(f'/api/orders/{order.id}/')
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()['status'], 'PACKED')
