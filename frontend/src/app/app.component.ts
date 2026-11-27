@@ -1,14 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-
-import { CartService } from './core/cart.service';
-import { ConfirmDialogComponent } from './shared/confirm-dialog.component';
-import { ToastContainerComponent } from './shared/toast-container.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <header class="app-header">
       <div class="inner">
@@ -17,12 +13,7 @@ import { ToastContainerComponent } from './shared/toast-container.component';
           <span>Order Console</span>
         </a>
         <nav aria-label="Main">
-          <a routerLink="/catalogue" routerLinkActive="active">
-            New order
-            @if (cart.count() > 0) {
-              <span class="pill" [attr.aria-label]="cart.count() + ' items in current order'">{{ cart.count() }}</span>
-            }
-          </a>
+          <a routerLink="/catalogue" routerLinkActive="active">New order</a>
           <a routerLink="/orders" routerLinkActive="active">Orders</a>
         </nav>
       </div>
@@ -31,9 +22,6 @@ import { ToastContainerComponent } from './shared/toast-container.component';
     <main class="app-main">
       <router-outlet />
     </main>
-
-    <app-toast-container />
-    <app-confirm-dialog />
   `,
   styles: [
     `
@@ -79,16 +67,6 @@ import { ToastContainerComponent } from './shared/toast-container.component';
       }
       nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
       nav a.active { color: #fff; border-bottom-color: var(--accent-soft); }
-      .pill {
-        background: var(--accent);
-        color: #fff;
-        border-radius: 999px;
-        min-width: 1.35rem;
-        padding: 0.05rem 0.4rem;
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-align: center;
-      }
       .app-main {
         max-width: var(--page-width);
         margin: 0 auto;
@@ -97,6 +75,4 @@ import { ToastContainerComponent } from './shared/toast-container.component';
     `,
   ],
 })
-export class AppComponent {
-  protected readonly cart = inject(CartService);
-}
+export class AppComponent {}

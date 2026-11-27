@@ -39,7 +39,7 @@ A browser-based console that gives store operations staff one place to **create,
 
 - **Backend:** Python Django 5.1 + SQLite (default, no server required) / MySQL optional
 - **Frontend:** Angular 22.3 (Standalone Components)
-- **Testing:** Django Test Framework (29 backend tests)
+- **Testing:** Django Test Framework (41 backend tests) · Jasmine/Karma (19 frontend specs)
 - **CORS:** `django-cors-headers` so the Angular dev server (`:4200`) can call the API (`:8000`)
 
 ---
@@ -47,7 +47,7 @@ A browser-based console that gives store operations staff one place to **create,
 ## Prerequisites
 
 - Python 3.8+
-- Node.js 18+ and npm
+- Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` and npm (required by Angular 22; Node 18 is **not** supported)
 
 ---
 
@@ -169,6 +169,8 @@ Example create-order body:
 3. **Server-side transitions** — Only `Placed → Packed → Shipped` and cancellation (Placed/Packed only) are allowed. Skipped or invalid transitions return HTTP 400, even if the UI hides those buttons.
 4. **Persistence** — All data lives in the database (`db.sqlite3`) and survives app restarts.
 
+> **Concurrency note:** `select_for_update()` provides row-level locking on MySQL (enable with `USE_MYSQL=true`). SQLite is the zero-setup default but has no row-level locking — it serialises writes at table level — so the concurrent-request tests (`OrderConcurrencyTests`) are skipped unless the suite runs against MySQL.
+
 ---
 
 ## Acceptance examples (verified against the live server)
@@ -194,7 +196,7 @@ cd backend
 python manage.py test products orders -v 2
 ```
 
-**29 tests** covering:
+**41 tests** covering:
 - Product stock logic (deduct / insufficient / restore)
 - Successful order placement with stock deduction
 - Insufficient-stock rejection leaving stock unchanged
@@ -204,6 +206,17 @@ python manage.py test products orders -v 2
 - Repeated cancellation not inflating stock
 - Order list search by reference and status filter
 - Order detail (items, quantities, total, status)
+- Concurrent order placement / cancellation / transitions (skipped on SQLite; requires MySQL)
+
+Frontend specs (19, Jasmine + Karma):
+
+```bash
+cd frontend
+npm install
+npm test -- --watch=false --browsers=ChromeHeadless
+```
+
+Covers the catalogue (stock guards, totals), orders list (search debounce, status filter, cancel/decline), and order detail (transitions, cancel, 404 error state).
 
 ---
 

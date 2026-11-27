@@ -1,5 +1,8 @@
 import json
-from django.test import TestCase
+import threading
+import unittest
+from django.db import connection
+from django.test import TestCase, Client
 from django.core.exceptions import ValidationError
 from products.models import Product
 from .models import Order
@@ -369,3 +372,126 @@ class OrderListAndDetailTests(TestCase):
         detail = self.client.get(f'/api/orders/{order.id}/')
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()['status'], 'PACKED')
+
+
+@unittest.skipIf(
+    connection.vendor != 'mysql',
+    'Concurrent-request guarantees require MySQL row-level locking; '
+    'SQLite serialises writes at table level and has no select_for_update().',
+)
+class OrderConcurrencyTests(TestCase):
+    """Test concurrent access to stock deduction and cancellation (MySQL only)."""
+
+    def setUp(self):
+        self.product = Product.objects.create(
+            sku='SKU-CONC', name='Concurrent Product', price='10.00',
+            stock_level=5, is_active=True
+        )
+
+    def _place_order_concurrent(self, quantity, results, index):
+        """Helper to place an order in a thread."""
+        client = Client()
+        response = client.post(
+            '/api/orders/create/',
+            data=json.dumps({'items': [{'product_id': self.product.id, 'quantity': quantity}]}),
+            content_type='application/json',
+        )
+        results[index] = response
+
+    def test_concurrent_order_placement_does_not_oversell_stock(self):
+        # Product has 5 units. Two threads each try to order 3 units.
+        # Only one should succeed; the other should get insufficient stock.
+        results = {}
+        threads = []
+        for i in range(2):
+            t = threading.Thread(target=self._place_order_concurrent, args=(3, results, i))
+            threads.append(t)
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        responses = list(results.values())
+        success_count = sum(1 for r in responses if r.status_code == 201)
+        failure_count = sum(1 for r in responses if r.status_code == 400)
+
+        self.assertEqual(success_count, 1, 'Exactly one order should succeed')
+        self.assertEqual(failure_count, 1, 'Exactly one order should fail')
+
+        # Stock should be 5 - 3 = 2, not negative
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_level, 2)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def _cancel_order_concurrent(self, order_id, results, index):
+        """Helper to cancel an order in a thread."""
+        client = Client()
+        response = client.post(f'/api/orders/{order_id}/cancel/', content_type='application/json')
+        results[index] = response
+
+    def test_concurrent_cancellation_restores_stock_once(self):
+        # Place an order for 2 units of a 5-stock product (stock becomes 3).
+        place_order(self.client, [{'product_id': self.product.id, 'quantity': 2}])
+        order = Order.objects.first()
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_level, 3)
+
+        # Two concurrent cancellation requests.
+        results = {}
+        threads = []
+        for i in range(2):
+            t = threading.Thread(target=self._cancel_order_concurrent, args=(order.id, results, i))
+            threads.append(t)
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        responses = list(results.values())
+        success_count = sum(1 for r in responses if r.status_code == 200)
+        failure_count = sum(1 for r in responses if r.status_code == 400)
+
+        self.assertEqual(success_count, 1, 'Exactly one cancellation should succeed')
+        self.assertEqual(failure_count, 1, 'Exactly one cancellation should fail')
+
+        # Stock should be restored exactly once: 3 + 2 = 5, not 7.
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_level, 5)
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'CANCELLED')
+
+    def test_concurrent_transitions_only_one_succeeds(self):
+        place_order(self.client, [{'product_id': self.product.id, 'quantity': 1}])
+        order = Order.objects.first()  # PLACED
+
+        # Two concurrent transitions PLACED -> PACKED.
+        results = {}
+        threads = []
+        for i in range(2):
+            t = threading.Thread(
+                target=self._transition_concurrent,
+                args=(order.id, results, i),
+            )
+            threads.append(t)
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        responses = list(results.values())
+        success_count = sum(1 for r in responses if r.status_code == 200)
+        failure_count = sum(1 for r in responses if r.status_code == 400)
+
+        self.assertEqual(success_count, 1, 'Exactly one transition should succeed')
+        self.assertEqual(failure_count, 1, 'Exactly one transition should fail')
+
+    def _transition_concurrent(self, order_id, results, index):
+        client = Client()
+        response = client.post(
+            f'/api/orders/{order_id}/transition/',
+            data=json.dumps({'status': 'PACKED'}),
+            content_type='application/json',
+        )
+        results[index] = response
+
