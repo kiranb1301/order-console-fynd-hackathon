@@ -1,3 +1,5 @@
+export type OrderStatus = 'PLACED' | 'PACKED' | 'SHIPPED' | 'CANCELLED';
+
 export interface OrderItem {
   id: number;
   product_id: number;
@@ -11,9 +13,9 @@ export interface OrderItem {
 export interface Order {
   id: number;
   reference: string;
-  status: string;
+  status: OrderStatus;
   status_display: string;
-  total_amount: string;
+  total_amount: number;
   created_at: string;
   updated_at: string;
   items: OrderItem[];
@@ -22,12 +24,20 @@ export interface Order {
 export interface OrderListItem {
   id: number;
   reference: string;
-  status: string;
+  status: OrderStatus;
   status_display: string;
-  total_amount: string;
+  total_amount: number;
   created_at: string;
   updated_at: string;
   item_count: number;
+}
+
+/** What POST /orders/create/ returns: a summary, without items or dates. */
+export interface CreatedOrder {
+  id: number;
+  reference: string;
+  status: OrderStatus;
+  total_amount: number;
 }
 
 export interface CreateOrderRequest {
@@ -35,25 +45,34 @@ export interface CreateOrderRequest {
 }
 
 export interface TransitionOrderRequest {
-  status: string;
+  status: OrderStatus;
 }
 
-export type OrderStatus = 'PLACED' | 'PACKED' | 'SHIPPED' | 'CANCELLED';
-
-export const ORDER_STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<OrderStatus, string> = {
   PLACED: 'Placed',
   PACKED: 'Packed',
   SHIPPED: 'Shipped',
   CANCELLED: 'Cancelled',
 };
 
-export const VALID_TRANSITIONS: Record<string, string[]> = {
-  PLACED: ['PACKED'],
-  PACKED: ['SHIPPED'],
-  SHIPPED: [],
-  CANCELLED: [],
+export const STATUS_OPTIONS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED', 'CANCELLED'];
+
+/** The forward-only fulfilment path, in order. */
+export const FULFILMENT_STEPS: OrderStatus[] = ['PLACED', 'PACKED', 'SHIPPED'];
+
+/**
+ * UI hints only. The server is the authority and rejects invalid transitions
+ * regardless of what the UI offers.
+ */
+export const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
+  PLACED: 'PACKED',
+  PACKED: 'SHIPPED',
+  SHIPPED: null,
+  CANCELLED: null,
 };
 
-// Cancellation is a separate action (restores stock) and is only allowed
-// from PLACED or PACKED — handled by the cancel endpoint, not here.
-export const CAN_CANCEL_STATUSES: string[] = ['PLACED', 'PACKED'];
+export const CANCELLABLE_STATUSES: readonly OrderStatus[] = ['PLACED', 'PACKED'];
+
+export function canCancel(status: OrderStatus): boolean {
+  return CANCELLABLE_STATUSES.includes(status);
+}

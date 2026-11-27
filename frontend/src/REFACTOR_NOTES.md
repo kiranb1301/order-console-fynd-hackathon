@@ -1,6 +1,6 @@
 # Frontend refactor notes
 
-Drop this `src/` over your Angular project's `src/` (Angular 17+; standalone, signals, built-in control flow).
+Drop this `src/` over your Angular project's `src/` (Angular 22 (your package.json): standalone, signals, zoneless-safe).
 The API contract is unchanged. The base URL is in `app/core/api.config.ts` (`http://localhost:8000/api`).
 
 ```

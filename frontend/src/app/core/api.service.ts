@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { API_BASE } from './api.config';
 import { Product } from '../models/product';
 import {
+  CreatedOrder,
   CreateOrderRequest,
   Order,
   OrderItem,
@@ -46,6 +47,11 @@ interface RawOrderListItem extends Omit<OrderListItem, 'total_amount' | 'status'
   total_amount: Money;
 }
 
+interface RawCreatedOrder extends Omit<CreatedOrder, 'total_amount' | 'status'> {
+  status: string;
+  total_amount: Money;
+}
+
 const toProduct = (p: RawProduct): Product => ({ ...p, price: Number(p.price) });
 
 const toOrder = (o: RawOrder): Order => ({
@@ -74,6 +80,12 @@ function pickMessage(value: unknown): string | null {
   return null;
 }
 
+/** Django's str(ValidationError) looks like "['message']"; unwrap it. */
+function unwrapDjango(message: string): string {
+  const m = /^\[(['"])([\s\S]*)\1\]$/.exec(message.trim());
+  return m ? m[2] : message;
+}
+
 function describeError(err: HttpErrorResponse): string {
   if (err.status === 0) {
     return `Cannot reach the server at ${API_BASE}. Check that the API is running.`;
@@ -82,7 +94,7 @@ function describeError(err: HttpErrorResponse): string {
   if (body && typeof body === 'object') {
     const b = body as Record<string, unknown>;
     const message = pickMessage(b['error'] ?? b['detail'] ?? b['message'] ?? b['errors'] ?? body);
-    if (message) return message;
+    if (message) return unwrapDjango(message);
   } else if (typeof body === 'string' && body.length > 0 && body.length < 200 && !body.trimStart().startsWith('<')) {
     return body;
   }
@@ -119,17 +131,29 @@ export class ApiService {
     return this.http.get<RawOrder>(`${API_BASE}/orders/${id}/`).pipe(map(toOrder), catchError(fail));
   }
 
-  createOrder(request: CreateOrderRequest): Observable<Order> {
-    return this.http.post<RawOrder>(`${API_BASE}/orders/create/`, request).pipe(map(toOrder), catchError(fail));
+  /** The create endpoint returns only a summary (id, reference, total). */
+  createOrder(request: CreateOrderRequest): Observable<CreatedOrder> {
+    return this.http.post<RawCreatedOrder>(`${API_BASE}/orders/create/`, request).pipe(
+      map((o) => ({ ...o, status: o.status as OrderStatus, total_amount: Number(o.total_amount) })),
+      catchError(fail),
+    );
   }
 
+  // The transition and cancel endpoints return only a short confirmation
+  // ({id, reference, old_status/new_status, message}), not the full order.
+  // So after a successful call we re-fetch the order; the screen then always
+  // shows exactly what is stored.
   transitionOrder(id: number, request: TransitionOrderRequest): Observable<Order> {
-    return this.http
-      .post<RawOrder>(`${API_BASE}/orders/${id}/transition/`, request)
-      .pipe(map(toOrder), catchError(fail));
+    return this.http.post(`${API_BASE}/orders/${id}/transition/`, request).pipe(
+      catchError(fail),
+      switchMap(() => this.getOrder(id)),
+    );
   }
 
   cancelOrder(id: number): Observable<Order> {
-    return this.http.post<RawOrder>(`${API_BASE}/orders/${id}/cancel/`, {}).pipe(map(toOrder), catchError(fail));
+    return this.http.post(`${API_BASE}/orders/${id}/cancel/`, {}).pipe(
+      catchError(fail),
+      switchMap(() => this.getOrder(id)),
+    );
   }
 }
