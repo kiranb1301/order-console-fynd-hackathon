@@ -64,7 +64,7 @@ export class CatalogueComponent implements OnInit {
   clearOrder(): void {
     this.orderItems = [];
     this.errorMessage = null;
-    this.successMessage = null;
+    // Keep the success message visible so the user sees placement feedback.
   }
 
   getOrderTotal(): number {

@@ -1,4 +1,15 @@
-<div class="order-detail-page" *ngIf="order; else loadingState">
+<div *ngIf="loading && !order" class="loading-state">
+  <div class="loading">Loading order...</div>
+</div>
+
+<div *ngIf="!loading && !order && errorMessage" class="error-state">
+  <div class="message error">{{ errorMessage }}</div>
+  <div class="order-actions-panel">
+    <button (click)="goBack()" class="back-btn">← Back to Orders</button>
+  </div>
+</div>
+
+<div class="order-detail-page" *ngIf="order">
   <div class="page-header">
     <button (click)="goBack()" class="back-btn">← Back to Orders</button>
     <button (click)="createOrder()" class="create-btn">Create New Order</button>
@@ -77,7 +88,3 @@
     </div>
   </div>
 </div>
-
-<ng-template #loadingState>
-  <div class="loading">Loading order...</div>
-</ng-template>

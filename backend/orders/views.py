@@ -7,6 +7,31 @@ from .models import Order
 from products.models import Product
 
 
+def _serialize_order_detail(order):
+    """Return the full order detail payload including items, quantities, total, status."""
+    items = []
+    for item in order.items.all().select_related('product'):
+        items.append({
+            'id': item.id,
+            'product_id': item.product.id,
+            'product_name': item.product.name,
+            'product_sku': item.product.sku,
+            'quantity': item.quantity,
+            'price': str(item.price),
+            'subtotal': str(item.subtotal),
+        })
+    return {
+        'id': order.id,
+        'reference': order.reference,
+        'status': order.status,
+        'status_display': order.get_status_display(),
+        'total_amount': str(order.total_amount),
+        'created_at': order.created_at.isoformat(),
+        'updated_at': order.updated_at.isoformat(),
+        'items': items,
+    }
+
+
 @csrf_exempt
 @require_http_methods(["GET"])
 def order_list(request):
@@ -57,15 +82,32 @@ def order_create(request):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON.'}, status=400)
 
+    # P1 Bug 5: body must be an object.
+    if not isinstance(body, dict):
+        return JsonResponse({'error': 'Request body must be a JSON object.'}, status=400)
+
     items_data = body.get('items', [])
+
+    # P1 Bug 5: items must be a list.
+    if not isinstance(items_data, list):
+        return JsonResponse({'error': '"items" must be a list of objects.'}, status=400)
 
     if not items_data:
         return JsonResponse({'error': 'At least one item is required.'}, status=400)
 
-    # Validate quantities up front (defensive; the model also validates).
+    # P1 Bug 6: reject booleans / invalid quantities up front.
     for item_data in items_data:
+        if not isinstance(item_data, dict):
+            return JsonResponse(
+                {'error': 'Each item must be an object with product_id and quantity.'},
+                status=400,
+            )
+        if 'product_id' not in item_data:
+            return JsonResponse(
+                {'error': 'Each item must include a product_id.'}, status=400,
+            )
         quantity = item_data.get('quantity')
-        if not isinstance(quantity, int) or quantity < 1:
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity < 1:
             return JsonResponse(
                 {'error': f'Invalid quantity {quantity!r}. Quantity must be a positive integer.'},
                 status=400,
@@ -76,13 +118,8 @@ def order_create(request):
     if error:
         return JsonResponse({'error': error}, status=400)
 
-    return JsonResponse({
-        'id': order.id,
-        'reference': order.reference,
-        'status': order.status,
-        'total_amount': str(order.total_amount),
-        'message': 'Order created successfully.',
-    }, status=201)
+    # P0 Bug 1: return the full order detail so the frontend can render it.
+    return JsonResponse(_serialize_order_detail(order), status=201)
 
 
 @csrf_exempt
@@ -94,28 +131,7 @@ def order_detail(request, order_id):
     except Order.DoesNotExist:
         return JsonResponse({'error': 'Order not found.'}, status=404)
 
-    items = []
-    for item in order.items.all():
-        items.append({
-            'id': item.id,
-            'product_id': item.product.id,
-            'product_name': item.product.name,
-            'product_sku': item.product.sku,
-            'quantity': item.quantity,
-            'price': str(item.price),
-            'subtotal': str(item.subtotal),
-        })
-
-    return JsonResponse({
-        'id': order.id,
-        'reference': order.reference,
-        'status': order.status,
-        'status_display': order.get_status_display(),
-        'total_amount': str(order.total_amount),
-        'created_at': order.created_at.isoformat(),
-        'updated_at': order.updated_at.isoformat(),
-        'items': items,
-    })
+    return JsonResponse(_serialize_order_detail(order))
 
 
 @csrf_exempt
@@ -132,12 +148,9 @@ def order_cancel(request, order_id):
     except ValidationError as e:
         return JsonResponse({'error': str(e)}, status=400)
 
-    return JsonResponse({
-        'id': order.id,
-        'reference': order.reference,
-        'status': order.status,
-        'message': 'Order cancelled successfully. Stock restored.',
-    })
+    # P0 Bug 1: refresh so the serialized payload reflects the cancelled status.
+    order.refresh_from_db()
+    return JsonResponse(_serialize_order_detail(order))
 
 
 @csrf_exempt
@@ -163,6 +176,9 @@ def order_transition(request, order_id):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON.'}, status=400)
 
+    if not isinstance(body, dict):
+        return JsonResponse({'error': 'Request body must be a JSON object.'}, status=400)
+
     new_status = body.get('status', '')
 
     if not new_status:
@@ -179,10 +195,6 @@ def order_transition(request, order_id):
     except ValidationError as e:
         return JsonResponse({'error': str(e)}, status=400)
 
-    return JsonResponse({
-        'id': order.id,
-        'reference': order.reference,
-        'old_status': old_status,
-        'new_status': order.status,
-        'message': f'Order status changed from {old_status} to {order.status}.',
-    })
+    # P0 Bug 1: refresh so the serialized payload reflects the new status.
+    order.refresh_from_db()
+    return JsonResponse(_serialize_order_detail(order))

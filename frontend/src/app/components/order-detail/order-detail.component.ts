@@ -33,6 +33,7 @@ export class OrderDetailComponent implements OnInit {
 
   loadOrder(id: number): void {
     this.loading = true;
+    this.errorMessage = null;
     this.apiService.getOrder(id).subscribe({
       next: (order) => {
         this.order = order;

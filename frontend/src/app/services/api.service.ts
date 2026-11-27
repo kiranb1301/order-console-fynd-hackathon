@@ -4,9 +4,10 @@ import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Product } from '../models/product';
 import { Order, OrderListItem, CreateOrderRequest, TransitionOrderRequest } from '../models/order';
+import { environment } from '../../environments/environment';
 
 // No authentication is required for the order console (store-ops tool).
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = environment.apiBase;
 
 @Injectable({
   providedIn: 'root',
