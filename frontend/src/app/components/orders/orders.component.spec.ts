@@ -45,6 +45,8 @@ describe('OrdersComponent', () => {
   });
 
   it('should filter orders by search term', (done) => {
+    fixture.detectChanges(); // ngOnInit loads all orders
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
     component.searchTerm = 'ORD-000001';
     component.onSearch();
     // Component debounces search input by 300ms; wait it out with real timers.
@@ -58,6 +60,8 @@ describe('OrdersComponent', () => {
   });
 
   it('should filter orders by status', (done) => {
+    fixture.detectChanges(); // ngOnInit loads all orders
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
     component.statusFilter = 'SHIPPED';
     component.onStatusChange();
     // Status changes go through the debounced filter pipeline.
@@ -79,6 +83,22 @@ describe('OrdersComponent', () => {
     expect(component.successMessage).toContain('cancelled');
     // cancelOrder() reloads the list on success
     httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+  });
+
+  it('should issue a filter request after the debounce and end loading', (done) => {
+    fixture.detectChanges(); // ngOnInit loads all orders
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+    expect(component.loading).toBeFalse();
+    component.statusFilter = 'SHIPPED';
+    component.onStatusChange();
+    setTimeout(() => {
+      // The filter request is in flight (open request = in-flight evidence).
+      const req = httpMock.expectOne('http://localhost:8000/api/orders/?status=SHIPPED');
+      req.flush({ orders: [mockOrders[1]] });
+      expect(component.loading).toBeFalse();
+      expect(component.orders.length).toBe(1);
+      done();
+    }, 350);
   });
 
   it('should not cancel order when user declines confirm', () => {

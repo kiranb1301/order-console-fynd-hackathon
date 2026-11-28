@@ -4,7 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { OrderListItem, ORDER_STATUS_LABELS } from '../../models/order';
-import { Subject, of, debounceTime, distinctUntilChanged, switchMap, takeUntil, catchError } from 'rxjs';
+import { Subject, of, debounceTime, distinctUntilChanged, switchMap, takeUntil, catchError, tap } from 'rxjs';
+
+interface Filters {
+  search: string;
+  status: string;
+}
 
 @Component({
   selector: 'app-orders',
@@ -23,21 +28,29 @@ export class OrdersComponent implements OnInit, OnDestroy {
   readonly statusLabels = ORDER_STATUS_LABELS;
   private readonly cdr = inject(ChangeDetectorRef);
 
-  private searchTerms = new Subject<{ search: string; status: string }>();
+  /** Raw input from the search box / status filter (debounced before loading). */
+  private searchTerms = new Subject<Filters>();
+  /** Every load (initial, retry, cancel-refresh, filters) goes through this one stream. */
+  private load$ = new Subject<Filters>();
   private destroy$ = new Subject<void>();
 
-  constructor(private apiService: ApiService, private router: Router) {}
-
-  ngOnInit(): void {
-    this.loadOrders();
-
-    // Single pipeline for search + status changes: debounced, deduplicated, and
-    // switchMap cancels stale requests so an older response can never overwrite
-    // a newer one. Errors are caught per-request (of(null)) so the pipeline
-    // itself stays alive after a failed request.
+  constructor(private apiService: ApiService, private router: Router) {
+    // Typing / filter changes: wait for a pause, skip repeats, then request a load.
     this.searchTerms.pipe(
       debounceTime(300),
       distinctUntilChanged((a, b) => a.search === b.search && a.status === b.status),
+      takeUntil(this.destroy$)
+    ).subscribe((filters) => this.load$.next(filters));
+
+    // The single loading pipeline. switchMap cancels a stale in-flight request so an
+    // older response can never overwrite a newer one; errors are caught per-request
+    // (of(null)) so the pipeline itself stays alive after a failure.
+    this.load$.pipe(
+      tap(() => {
+        this.loading = true;
+        this.errorMessage = null;
+        this.cdr.markForCheck();
+      }),
       switchMap(({ search, status }) =>
         this.apiService.getOrders(search || undefined, status || undefined).pipe(
           catchError((err) => {
@@ -53,9 +66,12 @@ export class OrdersComponent implements OnInit, OnDestroy {
       if (res === null) return; // error already surfaced; keep the pipeline alive
       this.orders = res.orders;
       this.loading = false;
-      this.errorMessage = null;
       this.cdr.markForCheck();
     });
+  }
+
+  ngOnInit(): void {
+    this.loadOrders();
   }
 
   ngOnDestroy(): void {
@@ -63,21 +79,9 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Load with the current filters (initial load, retry, and refresh after cancel). */
   loadOrders(): void {
-    this.loading = true;
-    this.errorMessage = null;
-    this.apiService.getOrders(this.searchTerm || undefined, this.statusFilter || undefined).subscribe({
-      next: (res) => {
-        this.orders = res.orders;
-        this.loading = false;
-        this.cdr.markForCheck();
-      },
-      error: (err) => {
-        this.errorMessage = err.message;
-        this.loading = false;
-        this.cdr.markForCheck();
-      },
-    });
+    this.load$.next({ search: this.searchTerm, status: this.statusFilter });
   }
 
   retryLoad(): void {
