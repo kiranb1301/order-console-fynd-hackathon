@@ -9,18 +9,87 @@ A browser-based console that gives store operations staff one place to **create,
 ## 📑 Table of Contents
 
 1. [What it does](#what-it-does)
-2. [Tech stack](#tech-stack)
-3. [Prerequisites](#prerequisites)
-4. [Full local setup (Windows PowerShell)](#full-local-setup-windows-powershell)
-5. [Seed data](#seed-data)
-6. [Local URLs](#local-urls)
-7. [API endpoint verification](#api-endpoint-verification)
-8. [User walkthrough — test the full flow](#user-walkthrough--test-the-full-flow)
-9. [API endpoints](#api-endpoints)
-10. [Consistency & validation guarantees](#consistency--validation-guarantees)
-11. [Running the automated tests](#running-the-automated-tests)
-12. [Troubleshooting](#troubleshooting)
-13. [Project structure](#project-structure)
+2. [Visual overview](#-visual-overview)
+3. [Tech stack](#tech-stack)
+4. [Prerequisites](#prerequisites)
+5. [Full local setup (Windows PowerShell)](#full-local-setup-windows-powershell)
+6. [Seed data](#seed-data)
+7. [Local URLs](#local-urls)
+8. [API endpoint verification](#api-endpoint-verification)
+9. [User walkthrough — test the full flow](#user-walkthrough--test-the-full-flow)
+10. [API endpoints](#api-endpoints)
+11. [Consistency & validation guarantees](#consistency--validation-guarantees)
+12. [Running the automated tests](#running-the-automated-tests)
+13. [Troubleshooting](#troubleshooting)
+14. [Project structure](#project-structure)
+
+---
+
+## 📊 Visual Overview
+
+### Architecture
+
+```mermaid
+flowchart LR
+    subgraph Frontend["Angular frontend (localhost:4200)"]
+      Cat[Catalogue] --> Api[ApiService]
+      Ord[Orders] --> Api
+      Det[Order Detail] --> Api
+    end
+    Api -->|HTTP JSON| Views[Django views]
+    subgraph Backend["Django backend (localhost:8000)"]
+      Views --> Models[Models: Product / Order / OrderItem]
+      Models --> DB[(SQLite db.sqlite3)]
+    end
+```
+
+### Order placement (atomic stock deduction)
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Catalogue
+    participant A as ApiService
+    participant V as order_create view
+    participant D as Database
+
+    U->>C: Add to Order / Place Order
+    C->>A: POST /api/orders/create/ {items}
+    A->>V: HTTP JSON
+    V->>D: transaction.atomic + select_for_update(products)
+    alt stock sufficient for all items
+      V->>D: Create order + items, deduct stock
+      V-->>A: 201 full order detail
+      A-->>C: order reference
+      C-->>U: success, redirect to Orders
+    else any item unavailable
+      V-->>A: 400 error, no stock changed
+      A-->>C: error message
+      C-->>U: error shown, stock unchanged
+    end
+```
+
+### Cancellation (exactly-once stock restore)
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant O as Orders / Detail
+    participant V as order_cancel view
+    participant D as Database
+
+    U->>O: Cancel (Placed/Packed only)
+    O->>V: POST /api/orders/{id}/cancel/
+    V->>D: lock order row, recheck status
+    alt status is PLACED or PACKED
+      V->>D: status=CANCELLED, atomic F() stock restore
+      V-->>O: 200 cancelled order
+      O-->>U: success message
+    else already cancelled/shipped
+      V-->>O: 400 error
+      O-->>U: error shown, stock untouched
+    end
+```
 
 ---
 
