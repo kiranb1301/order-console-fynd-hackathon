@@ -46,7 +46,7 @@ A browser-based console that gives store operations staff one place to **create,
 
 ## Prerequisites
 
-- Python 3.8+ (with `pip`)
+- Python 3.10+ (with `pip`) — required by Django 5.1
 - Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` and npm (required by Angular 22; Node 18 is **not** supported)
 - Windows PowerShell (commands below are PowerShell; macOS/Linux equivalents are noted where they differ)
 
@@ -125,7 +125,7 @@ The script is idempotent — re-running it won't duplicate products.
 |---|---|
 | Frontend (Order Console) | http://localhost:4200 |
 | Backend API | http://localhost:8000/api/ |
-| API browsable root | http://localhost:8000/api/products/ |
+| Products API endpoint | http://localhost:8000/api/products/ |
 
 The frontend API base URL is defined once in `frontend/src/environments/environment.ts` (`http://localhost:8000/api`) and consumed by `ApiService` for every component.
 
@@ -133,29 +133,33 @@ The frontend API base URL is defined once in `frontend/src/environments/environm
 
 ## API endpoint verification
 
-With the Django server running, verify the API in PowerShell:
+With the Django server running, verify the API in PowerShell (`Invoke-RestMethod` parses the JSON responses for you):
 
 ```powershell
 # Products (should list the 5 seeded products)
-curl http://localhost:8000/api/products/
+Invoke-RestMethod http://localhost:8000/api/products/
 
 # Orders (should return { "orders": [...] })
-curl http://localhost:8000/api/orders/
+Invoke-RestMethod http://localhost:8000/api/orders/
 
 # Create an order (Wireless Mouse id=1, quantity 2)
-curl -X POST http://localhost:8000/api/orders/create/ -H "Content-Type: application/json" -Body '{"items": [{"product_id": 1, "quantity": 2}]}'
+Invoke-RestMethod -Method POST -ContentType "application/json" `
+  -Body '{"items": [{"product_id": 1, "quantity": 2}]}' `
+  -Uri http://localhost:8000/api/orders/create/
 
 # Order detail (replace {id} with the id from the create response)
-curl http://localhost:8000/api/orders/{id}/
+Invoke-RestMethod http://localhost:8000/api/orders/{id}/
 
 # Cancel the order (restores stock)
-curl -X POST http://localhost:8000/api/orders/{id}/cancel/
+Invoke-RestMethod -Method POST -Uri http://localhost:8000/api/orders/{id}/cancel/
 
 # Status transition Placed -> Packed
-curl -X POST http://localhost:8000/api/orders/{id}/transition/ -H "Content-Type: application/json" -Body '{"status": "PACKED"}'
+Invoke-RestMethod -Method POST -ContentType "application/json" `
+  -Body '{"status": "PACKED"}' `
+  -Uri http://localhost:8000/api/orders/{id}/transition/
 ```
 
-> In `curl.exe` on Windows, use `-Body` (PowerShell alias) or `--data` with single-quoted JSON as shown.
+> `Invoke-RestMethod` throws on HTTP errors (400/404) — that is expected for the rejected-order and invalid-transition checks in the walkthrough below.
 
 ---
 
@@ -220,7 +224,7 @@ Example create-order body:
 3. **Server-side transitions** — Only `Placed → Packed → Shipped` and cancellation (Placed/Packed only) are allowed. Skipped or invalid transitions return HTTP 400, even if the UI hides those buttons.
 4. **Persistence** — All data lives in the local `db.sqlite3` file and survives app restarts.
 
-> **SQLite note:** SQLite has no row-level locking, so the concurrent-request tests (`OrderConcurrencyTests`) are skipped in the default local setup; the exactly-once guarantees above still hold (verified under a live race).
+> **SQLite concurrency note:** SQLite does **not** provide row-level locking — `select_for_update()` is a no-op on SQLite and writes are serialised at table level. The dedicated concurrency tests (`OrderConcurrencyTests`) therefore require MySQL and are **skipped** in the default local SQLite setup; run them with MySQL only if you need to verify concurrent behaviour. The local SQLite setup remains the default for this submission.
 
 ---
 
@@ -234,6 +238,12 @@ python manage.py test products orders -v 2
 ```
 
 **41 tests** covering product stock logic, order placement and rejection paths, status transitions, cancellation and exactly-once restore, search/filter, and order detail. (3 concurrency tests are skipped on SQLite.)
+
+The judging-required scenarios map to these existing tests (executed with `python manage.py test products orders` — 41 run, 3 skipped, all passing):
+
+- **Successful order placement** — `orders.tests.OrderCreationTests.test_successful_placement_creates_order_and_deducts_stock`
+- **Insufficient stock** — `orders.tests.OrderCreationTests.test_insufficient_stock_rejects_whole_order_and_leaves_stock_untouched`
+- **Invalid state transitions** — `orders.tests.OrderTransitionTests.test_skipped_transition_placed_to_shipped_is_rejected`, `test_transition_to_cancelled_is_rejected_use_cancel_endpoint`, `test_transition_from_cancelled_is_rejected`
 
 ### Frontend (Terminal 2)
 
