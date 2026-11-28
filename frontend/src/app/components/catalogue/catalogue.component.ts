@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -21,6 +21,7 @@ export class CatalogueComponent implements OnInit {
   loadError: string | null = null;
   errorMessage: string | null = null;
   successMessage: string | null = null;
+  private readonly cdr = inject(ChangeDetectorRef);
 
   constructor(private apiService: ApiService, private router: Router) {}
 
@@ -32,10 +33,10 @@ export class CatalogueComponent implements OnInit {
     this.loading = true;
     this.loadError = null;
     this.apiService.getProducts().pipe(
-      finalize(() => this.loading = false)
+      finalize(() => { this.loading = false; this.cdr.markForCheck(); })
     ).subscribe({
-      next: (res) => { this.products = res.products; },
-      error: (err) => { this.loadError = err.message; },
+      next: (res) => { this.products = res.products; this.cdr.markForCheck(); },
+      error: (err) => { this.loadError = err.message; this.cdr.markForCheck(); },
     });
   }
 
@@ -57,7 +58,7 @@ export class CatalogueComponent implements OnInit {
       this.errorMessage = remaining > 0
         ? `Cannot add ${qty} × ${product.name}. You already have ${alreadyInOrder} in the order; only ${remaining} more available.`
         : `Cannot add ${product.name}. It is out of stock.`;
-      setTimeout(() => this.errorMessage = null, 4000);
+      setTimeout(() => { this.errorMessage = null; this.cdr.markForCheck(); }, 4000);
       return;
     }
     const existing = this.orderItems.find(item => item.product.id === product.id);
@@ -69,7 +70,7 @@ export class CatalogueComponent implements OnInit {
     this.quantities[product.id] = 0;
     this.errorMessage = null;
     this.successMessage = `Added ${qty} × ${product.name} to order`;
-    setTimeout(() => this.successMessage = null, 3000);
+    setTimeout(() => { this.successMessage = null; this.cdr.markForCheck(); }, 3000);
   }
 
   removeFromOrder(productId: number): void {
@@ -107,9 +108,10 @@ export class CatalogueComponent implements OnInit {
         this.successMessage = `Order ${order.reference} placed successfully!`;
         this.errorMessage = null;
         this.clearOrder();
+        this.cdr.markForCheck();
         setTimeout(() => this.router.navigate(['/orders']), 1500);
       },
-      error: (err) => { this.errorMessage = err.message; },
+      error: (err) => { this.errorMessage = err.message; this.cdr.markForCheck(); },
     });
   }
 }

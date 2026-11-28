@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -20,6 +20,7 @@ export class OrderDetailComponent implements OnInit {
   successMessage: string | null = null;
   newStatus = '';
   currentId: number | null = null;
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly validTransitions = VALID_TRANSITIONS;
 
   constructor(
@@ -45,13 +46,15 @@ export class OrderDetailComponent implements OnInit {
     this.loading = true;
     this.errorMessage = null;
     this.apiService.getOrder(id).pipe(
-      finalize(() => this.loading = false)
+      finalize(() => { this.loading = false; this.cdr.markForCheck(); })
     ).subscribe({
       next: (order) => {
         this.order = order;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.errorMessage = err.message;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -79,9 +82,11 @@ export class OrderDetailComponent implements OnInit {
         this.newStatus = '';
         this.successMessage = 'Status changed to ' + updated.status_display;
         this.errorMessage = null;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.errorMessage = err.message;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -94,9 +99,11 @@ export class OrderDetailComponent implements OnInit {
         this.order = updated;
         this.successMessage = 'Order cancelled. Stock restored.';
         this.errorMessage = null;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.errorMessage = err.message;
+        this.cdr.markForCheck();
       },
     });
   }

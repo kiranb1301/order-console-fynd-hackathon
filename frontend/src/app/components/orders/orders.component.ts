@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -21,6 +21,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   errorMessage: string | null = null;
   successMessage: string | null = null;
   readonly statusLabels = ORDER_STATUS_LABELS;
+  private readonly cdr = inject(ChangeDetectorRef);
 
   private searchTerms = new Subject<{ search: string; status: string }>();
   private destroy$ = new Subject<void>();
@@ -42,6 +43,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
           catchError((err) => {
             this.errorMessage = err.message;
             this.loading = false;
+            this.cdr.markForCheck();
             return of(null);
           })
         )
@@ -52,6 +54,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       this.orders = res.orders;
       this.loading = false;
       this.errorMessage = null;
+      this.cdr.markForCheck();
     });
   }
 
@@ -67,10 +70,12 @@ export class OrdersComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.orders = res.orders;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.errorMessage = err.message;
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -106,10 +111,12 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.apiService.cancelOrder(orderId).subscribe({
       next: () => {
         this.successMessage = 'Order cancelled successfully. Stock restored.';
+        this.cdr.markForCheck();
         this.loadOrders();
       },
       error: (err) => {
         this.errorMessage = err.message;
+        this.cdr.markForCheck();
       },
     });
   }
