@@ -39,7 +39,7 @@ A browser-based console that gives store operations staff one place to **create,
 
 - **Backend:** Python Django 5.1 + SQLite (file-based `db.sqlite3`, no server required)
 - **Frontend:** Angular 22.3 (Standalone Components), calling the API at `http://localhost:8000/api` via the shared `ApiService`
-- **Testing:** Django Test Framework (41 backend tests) · Jasmine/Karma (28 frontend specs)
+- **Testing:** Django Test Framework (41 backend test methods; 38 run on SQLite, 3 MySQL-only concurrency tests skipped) · Jasmine/Karma (29 frontend specs)
 - **CORS:** `django-cors-headers` allows the Angular dev server (`http://localhost:4200`)
 
 ---
@@ -237,9 +237,9 @@ cd backend
 python manage.py test products orders -v 2
 ```
 
-**41 tests** covering product stock logic, order placement and rejection paths, status transitions, cancellation and exactly-once restore, search/filter, and order detail. (3 concurrency tests are skipped on SQLite.)
+**41 backend test methods** covering product stock logic, order placement and rejection paths, status transitions, cancellation and exactly-once restore, search/filter, and order detail. Under the default SQLite configuration **38 execute** and **3 concurrency tests are skipped** (they require MySQL).
 
-The judging-required scenarios map to these existing tests (executed with `python manage.py test products orders` — 41 run, 3 skipped, all passing):
+The judging-required scenarios map to these existing tests (executed with `python manage.py test products orders` — 38 executed, 3 skipped, all passing):
 
 - **Successful order placement** — `orders.tests.OrderCreationTests.test_successful_placement_creates_order_and_deducts_stock`
 - **Insufficient stock** — `orders.tests.OrderCreationTests.test_insufficient_stock_rejects_whole_order_and_leaves_stock_untouched`
@@ -253,7 +253,7 @@ npm install
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-**28 specs** covering the catalogue (auto-load, empty state, error + retry, stock guards, totals), orders (auto-load, empty filters, clear filters, search debounce, status filter, pipeline survives API errors, cancel/decline), and order detail (load, 404, invalid id, no infinite spinner, transitions, cancel).
+**29 specs** covering the catalogue (auto-load, empty state, error + retry, stock guards, totals), orders (auto-load, empty filters, clear filters, search debounce, status filter, pipeline survives API errors, cancel/decline), and order detail (load, 404, invalid id, no infinite spinner, transitions, cancel).
 
 ### Development build
 
