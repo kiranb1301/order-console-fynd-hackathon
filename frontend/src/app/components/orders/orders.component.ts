@@ -22,7 +22,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   successMessage: string | null = null;
   readonly statusLabels = ORDER_STATUS_LABELS;
 
-  private searchTerms = new Subject<string>();
+  private searchTerms = new Subject<{ search: string; status: string }>();
   private destroy$ = new Subject<void>();
 
   constructor(private apiService: ApiService, private router: Router) {}
@@ -30,19 +30,19 @@ export class OrdersComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadOrders();
 
-    // P1 Bug 10: debounce rapid searches and cancel stale requests with switchMap.
+    // Single pipeline for search + status changes: debounced, deduplicated, and
+    // switchMap cancels stale requests so an older response can never overwrite
+    // a newer one.
     this.searchTerms.pipe(
       debounceTime(300),
-      distinctUntilChanged(),
-      switchMap(term => {
-        this.searchTerm = term;
-        return this.apiService.getOrders(this.searchTerm || undefined, this.statusFilter || undefined);
-      }),
+      distinctUntilChanged((a, b) => a.search === b.search && a.status === b.status),
+      switchMap(({ search, status }) => this.apiService.getOrders(search || undefined, status || undefined)),
       takeUntil(this.destroy$)
     ).subscribe({
       next: (res) => {
         this.orders = res.orders;
         this.loading = false;
+        this.errorMessage = null;
       },
       error: (err) => {
         this.errorMessage = err.message;
@@ -58,6 +58,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   loadOrders(): void {
     this.loading = true;
+    this.errorMessage = null;
     this.apiService.getOrders(this.searchTerm || undefined, this.statusFilter || undefined).subscribe({
       next: (res) => {
         this.orders = res.orders;
@@ -70,18 +71,26 @@ export class OrdersComponent implements OnInit, OnDestroy {
     });
   }
 
+  retryLoad(): void {
+    this.loadOrders();
+  }
+
+  get showEmptyState(): boolean {
+    return !this.loading && !this.errorMessage && this.orders.length === 0;
+  }
+
   onSearch(): void {
-    this.searchTerms.next(this.searchTerm);
+    this.searchTerms.next({ search: this.searchTerm, status: this.statusFilter });
   }
 
   onStatusChange(): void {
-    this.loadOrders();
+    this.searchTerms.next({ search: this.searchTerm, status: this.statusFilter });
   }
 
   clearFilters(): void {
     this.searchTerm = '';
     this.statusFilter = '';
-    this.loadOrders();
+    this.searchTerms.next({ search: '', status: '' });
   }
 
   viewOrder(orderId: number): void {

@@ -39,7 +39,7 @@ A browser-based console that gives store operations staff one place to **create,
 
 - **Backend:** Python Django 5.1 + SQLite (default, no server required) / MySQL optional
 - **Frontend:** Angular 22.3 (Standalone Components)
-- **Testing:** Django Test Framework (41 backend tests) · Jasmine/Karma (19 frontend specs)
+- **Testing:** Django Test Framework (41 backend tests) · Jasmine/Karma (27 frontend specs)
 - **CORS:** `django-cors-headers` so the Angular dev server (`:4200`) can call the API (`:8000`)
 
 ---
@@ -150,6 +150,21 @@ If you try an invalid transition (e.g. Placed → Shipped, or cancelling a Shipp
 | POST | `/api/orders/{id}/cancel/` | Cancel (Placed/Packed only), restores stock |
 | POST | `/api/orders/{id}/transition/` | Change status (Placed→Packed→Shipped) |
 
+### API base URL configuration (frontend)
+
+- **Development** (`src/environments/environment.ts`): `http://localhost:8000/api`
+- **Production** (`src/environments/environment.prod.ts`, swapped in by `angular.json` `fileReplacements` during `ng build`): `/api` — i.e. the deployed Django backend is expected behind the same origin (reverse proxy). If the API lives on a different origin, set its full URL in `environment.prod.ts` and rebuild.
+
+### Backend deployment configuration (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | insecure dev-only fallback | **Always set in production** |
+| `DEBUG` | `False` | Set `True` only for local development |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hosts |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | Comma-separated frontend origins |
+| `USE_MYSQL` | `False` | `True` to use MySQL instead of SQLite |
+
 Example create-order body:
 ```json
 {
@@ -208,7 +223,7 @@ python manage.py test products orders -v 2
 - Order detail (items, quantities, total, status)
 - Concurrent order placement / cancellation / transitions (skipped on SQLite; requires MySQL)
 
-Frontend specs (19, Jasmine + Karma):
+Frontend specs (27, Jasmine + Karma):
 
 ```bash
 cd frontend

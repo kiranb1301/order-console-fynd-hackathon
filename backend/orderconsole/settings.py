@@ -11,8 +11,9 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+# Build paths inside the project like the BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -20,12 +21,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-va3n7zlw@$7kaiai)fhpf=8sq6z%0sqd#8@g1197zu0qyu1z3a'
+# The fallback is for local development only; always set SECRET_KEY in production.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-dev-only-do-not-use-in-production',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()
+]
 
 
 # Application definition
@@ -81,8 +88,6 @@ WSGI_APPLICATION = 'orderconsole.wsgi.application'
 # Development: SQLite (no server required)
 # Production: MySQL - set DATABASE_URL or use environment variables
 #   MYSQL_NAME, MYSQL_USER, MYSQL_PASSWORD, MYSQL_HOST, MYSQL_PORT
-
-import os
 
 USE_MYSQL = os.environ.get('USE_MYSQL', 'False').lower() == 'true'
 
@@ -150,9 +155,9 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS settings for Angular frontend
+# CORS settings for the Angular frontend (set CORS_ALLOWED_ORIGINS in production)
 CORS_ALLOWED_ORIGINS = [
-    'http://localhost:4200',
+    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:4200').split(',') if o.strip()
 ]
 CORS_ALLOW_ALL_ORIGINS = False
 

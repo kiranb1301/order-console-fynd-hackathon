@@ -73,4 +73,36 @@ describe('CatalogueComponent', () => {
     ];
     expect(component.getOrderTotal()).toBeCloseTo(104.98, 2);
   });
+
+  it('should show a loading state while products are being fetched', () => {
+    fixture.detectChanges(); // ngOnInit -> loadProducts()
+    expect(component.loading).toBeTrue();
+    httpMock.expectOne('http://localhost:8000/api/products/').flush({ products: mockProducts });
+    expect(component.loading).toBeFalse();
+    expect(component.products.length).toBe(2);
+  });
+
+  it('should display an empty state when no products exist', () => {
+    fixture.detectChanges();
+    httpMock.expectOne('http://localhost:8000/api/products/').flush({ products: [] });
+    expect(component.products.length).toBe(0);
+    expect(component.loading).toBeFalse();
+    expect(component.showEmptyState).toBeTrue();
+  });
+
+  it('should display an error and retry option when the API is unavailable', () => {
+    fixture.detectChanges();
+    httpMock.expectOne('http://localhost:8000/api/products/')
+      .flush(null, { status: 0, statusText: 'Unknown Error' });
+    expect(component.loadError).toContain('Cannot reach the API server');
+    expect(component.loading).toBeFalse();
+    expect(component.showEmptyState).toBeFalse();
+
+    // Retry re-issues the request and recovers.
+    component.retryLoadProducts();
+    const retryReq = httpMock.expectOne('http://localhost:8000/api/products/');
+    retryReq.flush({ products: mockProducts });
+    expect(component.loadError).toBeNull();
+    expect(component.products.length).toBe(2);
+  });
 });

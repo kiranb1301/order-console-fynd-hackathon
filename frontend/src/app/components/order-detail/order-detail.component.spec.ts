@@ -27,12 +27,15 @@ describe('OrderDetailComponent', () => {
     ],
   };
 
+  let routeId: string | null = '1';
+
   beforeEach(() => {
+    routeId = '1';
     TestBed.configureTestingModule({
       imports: [OrderDetailComponent, HttpClientTestingModule],
       providers: [
         ApiService,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
       ],
     });
     fixture = TestBed.createComponent(OrderDetailComponent);
@@ -107,5 +110,31 @@ describe('OrderDetailComponent', () => {
     component.order = null;
     expect(component.loading).toBeTrue();
     expect(component.order).toBeNull();
+  });
+
+  it('should not send a request for an invalid order id', () => {
+    routeId = 'abc';
+    fixture.detectChanges(); // ngOnInit
+    httpMock.expectNone('http://localhost:8000/api/orders/abc/');
+    expect(component.errorMessage).toBe('Invalid order ID.');
+    expect(component.loading).toBeFalse();
+    expect(component.showErrorState).toBeTrue();
+  });
+
+  it('should never leave an infinite spinner when the request fails', () => {
+    fixture.detectChanges();
+    const req = httpMock.expectOne('http://localhost:8000/api/orders/1/');
+    req.flush(null, { status: 500, statusText: 'Server Error' });
+    expect(component.loading).toBeFalse(); // loading always reset
+    expect(component.order).toBeNull();
+    expect(component.errorMessage).toContain('500');
+    expect(component.showErrorState).toBeTrue();
+
+    // Retry re-issues GET /api/orders/1/ and recovers.
+    component.retryLoad();
+    httpMock.expectOne('http://localhost:8000/api/orders/1/').flush(mockOrder);
+    expect(component.order?.reference).toBe('ORD-000001');
+    expect(component.loading).toBeFalse();
+    expect(component.showErrorState).toBeFalse();
   });
 });

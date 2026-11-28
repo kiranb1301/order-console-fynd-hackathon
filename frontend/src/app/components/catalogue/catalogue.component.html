@@ -3,6 +3,20 @@
     <h2>Product Catalogue</h2>
     <p>Browse available products and create orders</p>
   </div>
+
+  <div *ngIf="loading" class="loading-state">
+    <div class="loading">Loading products...</div>
+  </div>
+
+  <div *ngIf="!loading && loadError" class="message error">
+    {{ loadError }}
+    <button (click)="retryLoadProducts()" class="retry-btn">Retry</button>
+  </div>
+
+  <div *ngIf="showEmptyState" class="empty-state">
+    No products available. Run <code>python seed.py</code> in the backend to seed the catalogue.
+  </div>
+
   <div class="product-grid">
     <div *ngFor="let product of products" class="product-card" [class.out-of-stock]="product.stock_level === 0">
       <div class="product-card-header">

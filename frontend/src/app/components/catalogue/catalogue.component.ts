@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs/operators';
 import { ApiService } from '../../services/api.service';
 import { Product } from '../../models/product';
 
@@ -16,6 +17,8 @@ export class CatalogueComponent implements OnInit {
   products: Product[] = [];
   orderItems: { product: Product; quantity: number }[] = [];
   quantities: { [key: number]: number } = {};
+  loading = false;
+  loadError: string | null = null;
   errorMessage: string | null = null;
   successMessage: string | null = null;
 
@@ -26,10 +29,22 @@ export class CatalogueComponent implements OnInit {
   }
 
   loadProducts(): void {
-    this.apiService.getProducts().subscribe({
+    this.loading = true;
+    this.loadError = null;
+    this.apiService.getProducts().pipe(
+      finalize(() => this.loading = false)
+    ).subscribe({
       next: (res) => { this.products = res.products; },
-      error: (err) => { this.errorMessage = err.message; },
+      error: (err) => { this.loadError = err.message; },
     });
+  }
+
+  retryLoadProducts(): void {
+    this.loadProducts();
+  }
+
+  get showEmptyState(): boolean {
+    return !this.loading && !this.loadError && this.products.length === 0;
   }
 
   addToOrder(product: Product): void {

@@ -57,13 +57,17 @@ describe('OrdersComponent', () => {
     }, 350);
   });
 
-  it('should filter orders by status', () => {
+  it('should filter orders by status', (done) => {
     component.statusFilter = 'SHIPPED';
     component.onStatusChange();
-    const req = httpMock.expectOne('http://localhost:8000/api/orders/?status=SHIPPED');
-    req.flush({ orders: [mockOrders[1]] });
-    expect(component.orders.length).toBe(1);
-    expect(component.orders[0].status).toBe('SHIPPED');
+    // Status changes go through the debounced filter pipeline.
+    setTimeout(() => {
+      const req = httpMock.expectOne('http://localhost:8000/api/orders/?status=SHIPPED');
+      req.flush({ orders: [mockOrders[1]] });
+      expect(component.orders.length).toBe(1);
+      expect(component.orders[0].status).toBe('SHIPPED');
+      done();
+    }, 350);
   });
 
   it('should cancel a PLACED order', () => {
@@ -95,5 +99,50 @@ describe('OrdersComponent', () => {
   it('statusLabels should map statuses correctly', () => {
     expect(ORDER_STATUS_LABELS['PLACED']).toBe('Placed');
     expect(ORDER_STATUS_LABELS['SHIPPED']).toBe('Shipped');
+  });
+
+  it('should load all orders with empty search and status filters', (done) => {
+    fixture.detectChanges(); // ngOnInit loads all orders
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+    component.searchTerm = '';
+    component.statusFilter = '';
+    component.onSearch();
+    setTimeout(() => {
+      // Empty filters must mean ALL: no query string at all.
+      httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+      expect(component.orders.length).toBe(2);
+      done();
+    }, 350);
+  });
+
+  it('Clear Filters resets the filters and reloads all orders', (done) => {
+    fixture.detectChanges();
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+    component.searchTerm = 'ORD-000001';
+    component.statusFilter = 'PLACED';
+    component.clearFilters();
+    expect(component.searchTerm).toBe('');
+    expect(component.statusFilter).toBe('');
+    setTimeout(() => {
+      httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+      expect(component.orders.length).toBe(2);
+      done();
+    }, 350);
+  });
+
+  it('should show loading, error and retry states', () => {
+    fixture.detectChanges(); // ngOnInit -> loadOrders()
+    expect(component.loading).toBeTrue();
+    httpMock.expectOne('http://localhost:8000/api/orders/')
+      .flush(null, { status: 0, statusText: 'Unknown Error' });
+    expect(component.errorMessage).toContain('Cannot reach the API server');
+    expect(component.loading).toBeFalse();
+    expect(component.showEmptyState).toBeFalse(); // error shown instead of empty state
+
+    component.retryLoad();
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+    expect(component.errorMessage).toBeNull();
+    expect(component.orders.length).toBe(2);
+    expect(component.showEmptyState).toBeFalse();
   });
 });

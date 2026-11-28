@@ -2,9 +2,10 @@
   <div class="loading">Loading order...</div>
 </div>
 
-<div *ngIf="!loading && !order && errorMessage" class="error-state">
+<div *ngIf="showErrorState" class="error-state">
   <div class="message error">{{ errorMessage }}</div>
   <div class="order-actions-panel">
+    <button (click)="retryLoad()" class="retry-btn" *ngIf="currentId !== null">Retry</button>
     <button (click)="goBack()" class="back-btn">← Back to Orders</button>
   </div>
 </div>

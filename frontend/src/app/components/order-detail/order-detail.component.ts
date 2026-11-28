@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { finalize } from 'rxjs/operators';
 import { ApiService } from '../../services/api.service';
 import { Order, VALID_TRANSITIONS } from '../../models/order';
 
@@ -18,6 +19,7 @@ export class OrderDetailComponent implements OnInit {
   errorMessage: string | null = null;
   successMessage: string | null = null;
   newStatus = '';
+  currentId: number | null = null;
   readonly validTransitions = VALID_TRANSITIONS;
 
   constructor(
@@ -27,23 +29,41 @@ export class OrderDetailComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const rawId = this.route.snapshot.paramMap.get('id');
+    const id = Number(rawId);
+    if (!rawId || !Number.isInteger(id) || id < 1) {
+      // Never send a request for an invalid id — show an error state instead.
+      this.errorMessage = 'Invalid order ID.';
+      this.loading = false;
+      return;
+    }
+    this.currentId = id;
     this.loadOrder(id);
   }
 
   loadOrder(id: number): void {
     this.loading = true;
     this.errorMessage = null;
-    this.apiService.getOrder(id).subscribe({
+    this.apiService.getOrder(id).pipe(
+      finalize(() => this.loading = false)
+    ).subscribe({
       next: (order) => {
         this.order = order;
-        this.loading = false;
       },
       error: (err) => {
         this.errorMessage = err.message;
-        this.loading = false;
       },
     });
+  }
+
+  retryLoad(): void {
+    if (this.currentId !== null) {
+      this.loadOrder(this.currentId);
+    }
+  }
+
+  get showErrorState(): boolean {
+    return !this.loading && !this.order && this.errorMessage !== null;
   }
 
   get availableTransitions(): string[] {

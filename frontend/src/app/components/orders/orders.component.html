@@ -21,7 +21,10 @@
     <button (click)="createOrder()" class="create-btn">Create New Order</button>
   </div>
 
-  <div *ngIf="errorMessage" class="message error">{{ errorMessage }}</div>
+  <div *ngIf="errorMessage" class="message error">
+    {{ errorMessage }}
+    <button (click)="retryLoad()" class="retry-btn">Retry</button>
+  </div>
   <div *ngIf="successMessage" class="message success">{{ successMessage }}</div>
 
   <div class="orders-table-wrapper">
@@ -37,6 +40,9 @@
         </tr>
       </thead>
       <tbody>
+        <tr *ngIf="loading">
+          <td colspan="6" class="empty">Loading orders...</td>
+        </tr>
         <tr *ngFor="let order of orders" (click)="viewOrder(order.id)" class="order-row" [class.cancelled]="order.status === 'CANCELLED'" [class.shipped]="order.status === 'SHIPPED'">
           <td class="reference">{{ order.reference }}</td>
           <td>
@@ -52,7 +58,7 @@
             <button *ngIf="canCancel(order.status)" (click)="cancelOrder(order.id); $event.stopPropagation()" class="cancel-btn">Cancel</button>
           </td>
         </tr>
-        <tr *ngIf="orders.length === 0">
+        <tr *ngIf="showEmptyState">
           <td colspan="6" class="empty">No orders found.</td>
         </tr>
       </tbody>

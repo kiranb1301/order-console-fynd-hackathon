@@ -1,13 +1,14 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, timeout } from 'rxjs/operators';
 import { Product } from '../models/product';
 import { Order, OrderListItem, CreateOrderRequest, TransitionOrderRequest } from '../models/order';
 import { environment } from '../../environments/environment';
 
 // No authentication is required for the order console (store-ops tool).
 const API_BASE = environment.apiBase;
+const REQUEST_TIMEOUT_MS = 15000;
 
 @Injectable({
   providedIn: 'root',
@@ -17,7 +18,12 @@ export class ApiService {
 
   private handleError(error: HttpErrorResponse): Observable<never> {
     let message = 'An unknown error occurred';
-    if (error.error instanceof ErrorEvent) {
+    // timeout() rejects with a TimeoutError (not an HttpErrorResponse).
+    if ((error as unknown as { name?: string }).name === 'TimeoutError') {
+      message = `The request timed out after ${REQUEST_TIMEOUT_MS / 1000}s. The backend may be unavailable.`;
+    } else if (error.status === 0) {
+      message = 'Cannot reach the API server. Check that the Django backend is running and CORS is configured.';
+    } else if (error.error instanceof ErrorEvent) {
       message = error.error.message;
     } else if (error.error && typeof error.error === 'object' && error.error.error) {
       message = Array.isArray(error.error.error) ? error.error.error.join(', ') : error.error.error;
@@ -34,6 +40,7 @@ export class ApiService {
   // Products
   getProducts(): Observable<{ products: Product[] }> {
     return this.http.get<{ products: Product[] }>(`${API_BASE}/products/`, { headers: this.getHeaders() }).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
       catchError(this.handleError)
     );
   }
@@ -52,12 +59,14 @@ export class ApiService {
     if (status) params.push(`status=${encodeURIComponent(status)}`);
     if (params.length) url += `?${params.join('&')}`;
     return this.http.get<{ orders: OrderListItem[] }>(url, { headers: this.getHeaders() }).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
       catchError(this.handleError)
     );
   }
 
   getOrder(id: number): Observable<Order> {
     return this.http.get<Order>(`${API_BASE}/orders/${id}/`, { headers: this.getHeaders() }).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
       catchError(this.handleError)
     );
   }
