@@ -2,7 +2,7 @@ import json
 import threading
 import unittest
 from django.db import connection
-from django.test import TestCase, Client
+from django.test import TestCase, TransactionTestCase, Client
 from django.core.exceptions import ValidationError
 from products.models import Product
 from .models import Order
@@ -379,8 +379,13 @@ class OrderListAndDetailTests(TestCase):
     'Concurrent-request guarantees require MySQL row-level locking; '
     'SQLite serialises writes at table level and has no select_for_update().',
 )
-class OrderConcurrencyTests(TestCase):
-    """Test concurrent access to stock deduction and cancellation (MySQL only)."""
+class OrderConcurrencyTests(TransactionTestCase):
+    """Test concurrent access to stock deduction and cancellation (MySQL only).
+
+    TransactionTestCase (not TestCase) because TestCase wraps each test in a
+    transaction that worker threads' separate connections cannot see, which
+    breaks select_for_update() semantics under concurrency.
+    """
 
     def setUp(self):
         self.product = Product.objects.create(
@@ -391,12 +396,15 @@ class OrderConcurrencyTests(TestCase):
     def _place_order_concurrent(self, quantity, results, index):
         """Helper to place an order in a thread."""
         client = Client()
-        response = client.post(
-            '/api/orders/create/',
-            data=json.dumps({'items': [{'product_id': self.product.id, 'quantity': quantity}]}),
-            content_type='application/json',
-        )
-        results[index] = response
+        try:
+            response = client.post(
+                '/api/orders/create/',
+                data=json.dumps({'items': [{'product_id': self.product.id, 'quantity': quantity}]}),
+                content_type='application/json',
+            )
+            results[index] = response
+        finally:
+            connection.close()
 
     def test_concurrent_order_placement_does_not_oversell_stock(self):
         # Product has 5 units. Two threads each try to order 3 units.
@@ -426,8 +434,11 @@ class OrderConcurrencyTests(TestCase):
     def _cancel_order_concurrent(self, order_id, results, index):
         """Helper to cancel an order in a thread."""
         client = Client()
-        response = client.post(f'/api/orders/{order_id}/cancel/', content_type='application/json')
-        results[index] = response
+        try:
+            response = client.post(f'/api/orders/{order_id}/cancel/', content_type='application/json')
+            results[index] = response
+        finally:
+            connection.close()
 
     def test_concurrent_cancellation_restores_stock_once(self):
         # Place an order for 2 units of a 5-stock product (stock becomes 3).
@@ -488,10 +499,13 @@ class OrderConcurrencyTests(TestCase):
 
     def _transition_concurrent(self, order_id, results, index):
         client = Client()
-        response = client.post(
-            f'/api/orders/{order_id}/transition/',
-            data=json.dumps({'status': 'PACKED'}),
-            content_type='application/json',
-        )
-        results[index] = response
+        try:
+            response = client.post(
+                f'/api/orders/{order_id}/transition/',
+                data=json.dumps({'status': 'PACKED'}),
+                content_type='application/json',
+            )
+            results[index] = response
+        finally:
+            connection.close()
 

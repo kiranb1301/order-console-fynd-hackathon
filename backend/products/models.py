@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class Product(models.Model):
@@ -31,6 +32,13 @@ class Product(models.Model):
         return True
 
     def restore_stock(self, quantity):
-        """Restore previously deducted stock."""
-        self.stock_level += quantity
-        self.save(update_fields=['stock_level', 'updated_at'])
+        """Restore previously deducted stock.
+
+        Uses an atomic F() expression so a concurrent order placement that
+        holds the product row lock cannot be overwritten (lost update).
+        """
+        Product.objects.filter(pk=self.pk).update(
+            stock_level=models.F('stock_level') + quantity,
+            updated_at=timezone.now(),
+        )
+        self.refresh_from_db()

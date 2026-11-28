@@ -165,7 +165,7 @@ Example create-order body:
 ## Consistency & validation guarantees
 
 1. **Atomic order creation** — Stock checks and deductions happen inside `transaction.atomic()` with `select_for_update()`. If *any* item is unavailable, the entire order is rejected and **no stock is changed**.
-2. **Exactly-once stock restore** — Cancellation restores stock once, guarded by a `_stock_deducted` flag. Repeated cancellation is rejected and cannot inflate stock.
+2. **Exactly-once stock restore** — Cancellation restores stock once, guarded by a `_stock_deducted` flag, using an atomic `F()` expression so a concurrent placement cannot be overwritten (no lost update). Repeated cancellation is rejected and cannot inflate stock.
 3. **Server-side transitions** — Only `Placed → Packed → Shipped` and cancellation (Placed/Packed only) are allowed. Skipped or invalid transitions return HTTP 400, even if the UI hides those buttons.
 4. **Persistence** — All data lives in the database (`db.sqlite3`) and survives app restarts.
 
