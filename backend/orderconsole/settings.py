@@ -21,18 +21,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# The fallback is for local development only; always set SECRET_KEY in production.
-SECRET_KEY = os.environ.get(
-    'SECRET_KEY',
-    'django-insecure-dev-only-do-not-use-in-production',
-)
+# Local-only hackathon submission: this development fallback is intentional
+# and must never be used for a public deployment.
+SECRET_KEY = 'django-insecure-va3n7zlw@$7kaiai)fhpf=8sq6z%0sqd#8@g1197zu0qyu1z3a'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
+DEBUG = True
 
-ALLOWED_HOSTS = [
-    h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()
-]
+ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
 
 # Application definition
@@ -155,9 +151,9 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS settings for the Angular frontend (set CORS_ALLOWED_ORIGINS in production)
+# CORS settings for the local Angular dev server
 CORS_ALLOWED_ORIGINS = [
-    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:4200').split(',') if o.strip()
+    'http://localhost:4200',
 ]
 CORS_ALLOW_ALL_ORIGINS = False
 

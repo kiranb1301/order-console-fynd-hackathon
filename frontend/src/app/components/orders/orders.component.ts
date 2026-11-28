@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { OrderListItem, ORDER_STATUS_LABELS } from '../../models/order';
-import { Subject, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs';
+import { Subject, of, debounceTime, distinctUntilChanged, switchMap, takeUntil, catchError } from 'rxjs';
 
 @Component({
   selector: 'app-orders',
@@ -32,22 +32,26 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
     // Single pipeline for search + status changes: debounced, deduplicated, and
     // switchMap cancels stale requests so an older response can never overwrite
-    // a newer one.
+    // a newer one. Errors are caught per-request (of(null)) so the pipeline
+    // itself stays alive after a failed request.
     this.searchTerms.pipe(
       debounceTime(300),
       distinctUntilChanged((a, b) => a.search === b.search && a.status === b.status),
-      switchMap(({ search, status }) => this.apiService.getOrders(search || undefined, status || undefined)),
+      switchMap(({ search, status }) =>
+        this.apiService.getOrders(search || undefined, status || undefined).pipe(
+          catchError((err) => {
+            this.errorMessage = err.message;
+            this.loading = false;
+            return of(null);
+          })
+        )
+      ),
       takeUntil(this.destroy$)
-    ).subscribe({
-      next: (res) => {
-        this.orders = res.orders;
-        this.loading = false;
-        this.errorMessage = null;
-      },
-      error: (err) => {
-        this.errorMessage = err.message;
-        this.loading = false;
-      },
+    ).subscribe((res) => {
+      if (res === null) return; // error already surfaced; keep the pipeline alive
+      this.orders = res.orders;
+      this.loading = false;
+      this.errorMessage = null;
     });
   }
 

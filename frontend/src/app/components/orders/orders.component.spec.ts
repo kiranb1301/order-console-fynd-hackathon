@@ -130,6 +130,31 @@ describe('OrdersComponent', () => {
     }, 350);
   });
 
+  it('should keep the search pipeline alive after an API error', (done) => {
+    fixture.detectChanges();
+    httpMock.expectOne('http://localhost:8000/api/orders/').flush({ orders: mockOrders });
+
+    // First search fails.
+    component.searchTerm = 'MISSING';
+    component.onSearch();
+    setTimeout(() => {
+      httpMock.expectOne('http://localhost:8000/api/orders/?search=MISSING')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      expect(component.errorMessage).toContain('500');
+
+      // A later search must still trigger a request (pipeline not dead).
+      component.searchTerm = 'ORD-000002';
+      component.onSearch();
+      setTimeout(() => {
+        const req = httpMock.expectOne('http://localhost:8000/api/orders/?search=ORD-000002');
+        req.flush({ orders: [mockOrders[1]] });
+        expect(component.orders.length).toBe(1);
+        expect(component.errorMessage).toBeNull();
+        done();
+      }, 350);
+    }, 350);
+  });
+
   it('should show loading, error and retry states', () => {
     fixture.detectChanges(); // ngOnInit -> loadOrders()
     expect(component.loading).toBeTrue();
